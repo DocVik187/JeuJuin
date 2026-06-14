@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu Interactif - Ambiance Lo-Fi</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+    <style>
+        /* Réinitialisation globale et centrage du viewport */
+        body {
+            background-color: #1b181e;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'VT323', monospace; 
+            color: #f7d6c8; 
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* Cadre principal de l'interface de jeu */
+        .game-container {
+            position: relative;
+            width: 90vw;
+            max-width: 1000px;
+            aspect-ratio: 1000 / 750;
+            border: 8px solid #3c343d; 
+            outline: 3px solid #c7a3b5; 
+            border-radius: 12px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.7), inset 0 0 20px rgba(0,0,0,0.6);
+            background-color: #000;
+            overflow: hidden;
+        }
+
+        /* Texture graphique d'arrière-plan */
+        .game-bg {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
+
+        /* Affichage de l'état système (HUD) */
+        .hud-overlay {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: rgba(44, 38, 45, 0.95); 
+            padding: 6px 16px;
+            border: 2px solid #c7a3b5;
+            border-radius: 6px;
+            font-size: 22px; 
+            pointer-events: none;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            z-index: 30;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.5);
+        }
+
+        /* Commande d'interruption (Bouton Quitter) */
+        .btn-quitter {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: rgba(44, 38, 45, 0.95);
+            border: 2px solid #c7a3b5;
+            color: #f7d6c8;
+            padding: 4px 16px;
+            font-family: 'VT323', monospace;
+            font-size: 22px;
+            border-radius: 6px;
+            cursor: pointer;
+            z-index: 35; 
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.5);
+            text-transform: uppercase;
+            outline: none;
+            transition: all 0.15s ease-in-out;
+        }
+
+        .btn-quitter:hover {
+            background: #c7a3b5;
+            color: #2c262d;
+            box-shadow: 1px 1px 0px rgba(0,0,0,0.5);
+            transform: translate(1px, 1px);
+        }
+
+        /* Écran d'authentification intégré */
+        .login-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #1b181e;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 40; 
+        }
+
+        .login-box {
+            background: rgba(44, 38, 45, 0.95);
+            border: 4px solid #c7a3b5;
+            border-radius: 8px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.5);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .login-title {
+            font-size: 36px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 0;
+        }
+
+        .login-input {
+            background: #121214;
+            border: 2px solid #c7a3b5;
+            color: #f7d6c8;
+            font-family: 'VT323', monospace;
+            font-size: 26px;
+            padding: 6px 12px;
+            text-align: center;
+            border-radius: 6px;
+            outline: none;
+            width: 240px;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.8);
+        }
+
+        .login-btn {
+            background: rgba(27, 24, 30, 0.95);
+            border: 2px solid #c7a3b5;
+            color: #f7d6c8;
+            padding: 4px 24px;
+            font-family: 'VT323', monospace;
+            font-size: 22px;
+            border-radius: 6px;
+            cursor: pointer;
+            text-transform: uppercase;
+            box-shadow: 2px 2px 0px rgba(0,0,0,0.5);
+            transition: all 0.1s ease-in-out;
+        }
+
+        .login-btn:hover {
+            background: #c7a3b5;
+            color: #2c262d;
+        }
+
+        .login-error {
+            color: #ff5555;
+            font-size: 22px;
+            min-height: 25px;
+            text-transform: uppercase;
+            margin: 0;
+        }
+
+        /* Zones primitives d'interaction */
+        .clickable-zone {
+            position: absolute;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0); 
+            z-index: 10;
+            display: none; 
+        }
+
+        /* 🛠️ MODE DEBUG : Décommentez la ligne ci-dessous pour forcer le rendu visuel des masques en rouge */
+        /* .clickable-zone { background: rgba(255, 0, 0, 0.4) !important; } */
+
+
+        /* ==========================================================================
+           MATRICE STRUCTURELLE DES COORDONNÉES
+           ========================================================================== */
+
+        /* --- ÉTATS DE CONFIGURATION : BUREAU (1 & 2) --- */
+        #zone-clic1 { left: 7.7%; top: 18%; width: 15%; height: 38.3%; }
+        #zone-clic2 { left: 66.9%; top: 76.7%; width: 10.2%; height: 6%; }
+        #zone-clic3 { left: 36.7%; top: 12.5%; width: 40.6%; height: 28.6%; }
+        #zone-clic4 { left: 78.6%; top: 67.3%; width: 17.6%; height: 11.1%; }
+        #zone-calendrier { left: 34.5%; top: 41.5%; width: 25.5%; height: 26.5%; }
+
+        /* --- ÉTATS DE CONFIGURATION : PLACARD INTERNE --- */
+        #zone-clic6 { left: 21.5%; top: 20.5%; width: 19%; height: 29.5%; }
+        #zone-clic1r { left: 53%; top: 6.5%; width: 39.5%; height: 43.5%; }
+        #zone-clic5 { left: 67.5%; top: 52.8%; width: 12.2%; height: 17.5%; }
+
+        /* --- CAPTEURS PLEIN ÉCRAN POUR RETOURS CYCLIQUES --- */
+        .full-screen-return {
+            left: 0; top: 0; width: 100%; height: 100%; z-index: 20;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container" id="main-viewport">
+        <div id="login-overlay" class="login-overlay">
+            <div class="login-box">
+                <h2 class="login-title">Système Verrouillé</h2>
+                <input type="password" id="password-input" class="login-input" placeholder="ENTREZ LE CODE..." onkeydown="if(event.key === 'Enter') verifierMotDePasse()">
+                <button class="login-btn" onclick="verifierMotDePasse()">Valider</button>
+                <p id="login-error" class="login-error"></p>
+            </div>
+        </div>
+
+        <div id="hud-text" class="hud-overlay">Verrouillé</div>
+
+        <button class="btn-quitter" onclick="quitterLeJeu()">Quitter</button>
+
+        <img id="game-screen" src="Bureau_1.png" alt="Scène active" class="game-bg">
+
+        <div id="zone-clic1" class="clickable-zone zone-bureau" title="Ouvrir l'armoire" onclick="changerDeVue('Armoire_ouverte.png')"></div>
+        <div id="zone-clic2" class="clickable-zone zone-bureau" title="Passer au Bureau 2" onclick="changerDeVue('Bureau_2.png')"></div>
+        <div id="zone-clic3" class="clickable-zone zone-bureau" title="Regarder les dessins" onclick="changerDeVue('Zoom_dessins.png')"></div>
+        <div id="zone-clic4" class="clickable-zone zone-bureau" title="Ouvrir le carnet" onclick="changerDeVue('Carnet_ouvert.png')"></div>
+        <div id="zone-calendrier" class="clickable-zone" title="Consulter le calendrier" onclick="changerDeVue('Calendrier.png')"></div>
+
+        <div id="zone-clic6" class="clickable-zone zone-armoire-interne" title="Ouvrir les archives" onclick="changerDeVue('Archives.png')"></div>
+        <div id="zone-clic1r" class="clickable-zone zone-armoire-interne" title="Retourner au bureau" onclick="retournerAuHub()"></div>
+        <div id="zone-clic5" class="clickable-zone zone-armoire-interne" title="Inspecter le Post-it" onclick="changerDeVue('Post-it.png')"></div>
+
+        <div id="retour-au-hub" class="clickable-zone full-screen-return" title="Cliquez pour reculer" onclick="retournerAuHub()"></div>
+        <div id="retour-a-l-armoire" class="clickable-zone full-screen-return" title="Cliquez pour reculer" onclick="changerDeVue('Armoire_ouverte.png')"></div>
+    </div>
+
+    <script>
+        // --- REGISTRE D'ÉTAT DU SYSTÈME ---
+        let currentHub = 'Bureau_1.png';
+        let totalTentatives = 0;
+        const MAX_TENTATIVES = 10;
+
+        /**
+         * Validation des informations d'identification de l'opérateur
+         */
+        function verifierMotDePasse() {
+            const motDePasseAttendu = "Martin+Sacha"; // 💡 CONFIGURATION DE LA CLÉ D'ACCÈS ICI
+            const saisie = document.getElementById('password-input').value;
+            const erreurElement = document.getElementById('login-error');
+
+            if (saisie === motDePasseAttendu) {
+                document.getElementById('login-overlay').style.display = 'none';
+                changerDeVue('Bureau_1.png');
+            } else {
+                totalTentatives++;
+                let essaisRestants = MAX_TENTATIVES - totalTentatives;
+
+                if (essaisRestants <= 0) {
+                    autodestructionDuJeu();
+                } else {
+                    erreurElement.textContent = "Code incorrect ! (" + essaisRestants + " essais restants)";
+                    document.getElementById('password-input').value = "";
+                    document.getElementById('password-input').focus();
+                }
+            }
+        }
+
+        /**
+         * Commande d'effacement de sécurité (10 échecs consécutifs)
+         */
+        function autodestructionDuJeu() {
+            console.error("[ALERTE] Seuil critique de sécurité atteint. Verrouillage permanent.");
+            localStorage.setItem('cozy_game_destroyed', 'true');
+            declarerMortDuSysteme();
+            window.close();
+        }
+
+        /**
+         * Mutation structurelle vers l'état corrompu
+         */
+        function declarerMortDuSysteme() {
+            document.body.innerHTML = `
+                <div style="background-color: #000; color: #ff5555; width: 100vw; height: 100vh; display: flex; flex-direction: column; justify-content: center; align-items: center; font-family: 'VT323', monospace; text-align: center; user-select: none;">
+                    <div style="border: 3px dashed #ff5555; padding: 30px 50px; background: #110000; box-shadow: 0 0 20px rgba(255,85,85,0.4); border-radius: 8px;">
+                        <h1 style="font-size: 45px; margin: 0 0 10px 0; letter-spacing: 2px;">[ ERREUR FATALE ]</h1>
+                        <p style="font-size: 26px; margin: 0 0 15px 0; color: #ff8888;">DONNÉES CORROMPUES : TENTATIVES MAXIMALES DÉPASSÉES</p>
+                        <span style="font-size: 20px; color: #555;">Accès révoqué définitivement. Fermeture de la session.</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * Moteur de routage déterministe des plans graphiques
+         * @param {string} nomImage - Identifiant de la texture cible (.png)
+         */
+        function changerDeVue(nomImage) {
+            console.log("[MOTEUR] Routage vers : " + nomImage);
+            
+            // Interdiction absolue de régression vers la phase 1 si la phase 2 est initialisée
+            if (nomImage === 'Bureau_1.png' && currentHub === 'Bureau_2.png') { nomImage = 'Bureau_2.png'; }
+            if (nomImage === 'Bureau_2.png') { currentHub = 'Bureau_2.png'; }
+
+            document.getElementById('game-screen').src = nomImage;
+
+            // Références DOM
+            const zonesBureau = document.querySelectorAll('.zone-bureau');
+            const zonesArmoire = document.querySelectorAll('.zone-armoire-interne');
+            const zoneCalendrier = document.getElementById('zone-calendrier');
+            const retourHub = document.getElementById('retour-au-hub');
+            const retourArmoire = document.getElementById('retour-a-l-armoire');
+            const hud = document.getElementById('hud-text');
+
+            // --- PROTOCOLE CLEAN SLATE : Purge absolue des capteurs ---
+            zonesBureau.forEach(z => z.style.display = 'none');
+            zonesArmoire.forEach(z => z.style.display = 'none');
+            zoneCalendrier.style.display = 'none';
+            retourHub.style.display = 'none';
+            retourArmoire.style.display = 'none';
+
+            // --- ALLOCATION DES RESSOURCES PAR ÉCRAN ---
+            switch (nomImage) {
+                case 'Bureau_1.png':
+                    zonesBureau.forEach(z => z.style.display = 'block');
+                    hud.textContent = "Bureau";
+                    break;
+                case 'Bureau_2.png':
+                    zonesBureau.forEach(z => z.style.display = 'block');
+                    document.getElementById('zone-clic2').style.display = 'none'; 
+                    zoneCalendrier.style.display = 'block'; 
+                    hud.textContent = "Bureau";
+                    break;
+                case 'Armoire_ouverte.png':
+                    zonesArmoire.forEach(z => z.style.display = 'block');
+                    hud.textContent = "Placard";
+                    break;
+                case 'Zoom_dessins.png':
+                    retourHub.style.display = 'block';
+                    hud.textContent = "Dessins";
+                    break;
+                case 'Carnet_ouvert.png':
+                    retourHub.style.display = 'block';
+                    hud.textContent = "Carnet ouvert";
+                    break;
+                case 'Calendrier.png':
+                    retourHub.style.display = 'block';
+                    hud.textContent = "Calendrier";
+                    break;
+                case 'Archives.png':
+                    retourArmoire.style.display = 'block';
+                    hud.textContent = "Boîte d'archives";
+                    break;
+                case 'Post-it.png':
+                    retourArmoire.style.display = 'block';
+                    hud.textContent = "Note Post-it";
+                    break;
+                default:
+                    retourHub.style.display = 'block';
+                    hud.textContent = "Zone Inconnue";
+            }
+        }
+
+        function retournerAuHub() { changerDeVue(currentHub); }
+
+        function quitterLeJeu() {
+            window.close();
+            setTimeout(function() {
+                document.getElementById('main-viewport').innerHTML = `
+                    <div class="hud-overlay" style="top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; font-size: 36px; padding: 20px 40px;">
+                        SESSION TERMINÉE
+                    </div>
+                `;
+            }, 100);
+        }
+
+        // --- GESTIONNAIRE DU CYCLE DE VIE ---
+        document.addEventListener("DOMContentLoaded", function() {
+            // SÉCURITÉ RECHERCHE-DÉVELOPPEMENT : Nettoyage du verrou d'autodestruction précédent
+            // pour permettre l'accès immédiat lors du rechargement de ce nouveau fichier révisé.
+            localStorage.removeItem('cozy_game_destroyed');
+
+            // Activation nominale de l'interface d'authentification
+            document.getElementById('login-overlay').style.display = 'flex';
+        });
+    </script>
+</body>
+</html>
